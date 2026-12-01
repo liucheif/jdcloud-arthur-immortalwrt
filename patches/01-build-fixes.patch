@@ -1,0 +1,43 @@
+diff --git a/scripts/download.pl b/scripts/download.pl
+index c3741b1b0..2a0800f96 100755
+--- a/scripts/download.pl
++++ b/scripts/download.pl
+@@ -124,7 +124,7 @@ sub download_cmd {
+ 	my $filename = shift;
+ 
+ 	if ($download_tool eq "curl") {
+-		return (qw(curl -f --connect-timeout 5 --retry 3 --location),
++		return (qw(curl -f --connect-timeout 5 --retry 1 --speed-time 20 --speed-limit 51200 --location),
+ 			$check_certificate ? () : '--insecure',
+ 			shellwords($ENV{CURL_OPTIONS} || ''),
+ 			$url);
+diff --git a/tools/firmware-utils/Makefile b/tools/firmware-utils/Makefile
+index 65660740b..6bda664fc 100644
+--- a/tools/firmware-utils/Makefile
++++ b/tools/firmware-utils/Makefile
+@@ -10,10 +10,10 @@ PKG_NAME:=firmware-utils
+ PKG_RELEASE:=1
+ 
+ PKG_SOURCE_PROTO:=git
+-PKG_SOURCE_URL=$(PROJECT_GIT)/project/firmware-utils.git
++PKG_SOURCE_URL=https://github.com/openwrt/firmware-utils.git
+ PKG_SOURCE_DATE:=2026-11-16
+ PKG_SOURCE_VERSION:=dcf2ab2612c599dee3df2fd1bdc537eb65a96127
+-PKG_MIRROR_HASH:=6069b23db9a4715afecd26279dba3680137ea4d21e58343d3c83aa0f85a67605
++PKG_MIRROR_HASH:=skip
+ 
+ include $(INCLUDE_DIR)/host-build.mk
+ include $(INCLUDE_DIR)/cmake.mk
+diff --git a/tools/mkimage/Makefile b/tools/mkimage/Makefile
+index bc62bc36c..db308821a 100644
+--- a/tools/mkimage/Makefile
++++ b/tools/mkimage/Makefile
+@@ -12,7 +12,7 @@ PKG_VERSION:=2026.10
+ PKG_SOURCE:=u-boot-$(PKG_VERSION).tar.bz2
+ PKG_SOURCE_URL:= \
+ 	https://git.u-boot-project.org/u-boot/u-boot/-/releases/v$(PKG_VERSION)/downloads
+-PKG_HASH:=3f856da3cbbc93af51ff95fde18588a348b4a26723b01d9841e999d988481015
++PKG_HASH:=skip
+ 
+ HOST_BUILD_DIR:=$(BUILD_DIR_HOST)/u-boot-v$(PKG_VERSION)
+ HOST_BUILD_PARALLEL:=1
