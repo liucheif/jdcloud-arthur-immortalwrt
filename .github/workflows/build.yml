@@ -1,0 +1,103 @@
+name: build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'config/**'
+      - 'patches/**'
+      - '.github/workflows/build.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/powershell || true
+          sudo docker image prune -af || true
+          df -h /
+
+      - name: Install build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential bison flex gawk gettext libncurses-dev libssl-dev \
+            python3 python3-setuptools rsync unzip zlib1g-dev file wget swig git \
+            autoconf automake libtool pkg-config texinfo subversion patch
+
+      - name: Checkout config repo
+        uses: actions/checkout@v4
+        with:
+          path: cfg
+
+      - name: Clone upstream source
+        run: git clone --depth 1 -b owrt https://github.com/VIKINGYFY/immortalwrt.git sdk
+
+      - name: Apply config and patch
+        working-directory: sdk
+        run: |
+          cp ../cfg/config/.config .config
+          cp ../cfg/config/localmirrors scripts/localmirrors
+          git apply ../cfg/patches/01-build-fixes.patch
+
+      - name: Update and install feeds
+        working-directory: sdk
+        run: |
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: CUPS web + Chinese default
+        working-directory: sdk
+        run: |
+          sed -i 's/^WebInterface No/WebInterface Yes/' feeds/packages/utils/cups/files/etc/cups/cupsd.conf
+          mkdir -p files/etc/config
+          cp feeds/luci/modules/luci-base/root/etc/config/luci files/etc/config/luci
+          sed -i "s/option lang 'auto'/option lang 'zh_cn'/" files/etc/config/luci
+
+      - name: Defconfig
+        working-directory: sdk
+        run: |
+          make defconfig
+          echo "--- packages selected: $(grep -c '^CONFIG_PACKAGE_.*=y' .config)"
+          grep -E '^CONFIG_TARGET_.*DEVICE_.*=y' .config
+
+      - name: Download sources
+        working-directory: sdk
+        run: make -j$(nproc) download 2>&1 | tail -50
+
+      - name: Build firmware
+        working-directory: sdk
+        run: |
+          set -o pipefail
+          make -j$(( $(nproc) + 1 )) > ../build.log 2>&1 || {
+            echo "=== build failed, tail of log ==="; tail -120 ../build.log; exit 1;
+          }
+          tail -30 ../build.log
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p out
+          cp sdk/bin/targets/qualcommax/ipq60xx/*.bin out/ 2>/dev/null || true
+          cp sdk/bin/targets/qualcommax/ipq60xx/*.itb out/ 2>/dev/null || true
+          cp sdk/bin/targets/qualcommax/ipq60xx/*.manifest out/ 2>/dev/null || true
+          cp sdk/bin/targets/qualcommax/ipq60xx/sha256sums out/ 2>/dev/null || true
+          ls -lh out
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: jdcloud_re-ss-01-firmware
+          path: out/*
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          retention-days: 7
