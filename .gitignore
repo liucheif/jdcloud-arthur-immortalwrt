@@ -1,11 +1,7 @@
-# 固件二进制放 Releases，不进仓库
-*.bin
-*.itb
-*.apk
-*.ipk
-
-# 编译产物
+# 编译产物（不进仓库）
 build_dir/
 staging_dir/
 bin/
 tmp/
+*.apk
+*.ipk

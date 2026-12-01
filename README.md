@@ -2,7 +2,7 @@
 
 基于 [VIKINGYFY/immortalwrt](https://github.com/VIKINGYFY/immortalwrt) `owrt` 分支自编译的固件，面向京东云亚瑟（JDCloud RE-SS-01，Qualcomm IPQ6000 / eMMC / 512MB / USB3.0）。完整简体中文、NSS/PPE 硬件加速，内置 CUPS 打印服务。
 
-> 本仓库**不含 15GB 的编译中间产物**（build_dir/staging_dir），只提供「可复现这份固件」所需的最小配置集：`.config`、源配置、构建补丁和文档。固件二进制放在 Releases 页。
+> 本仓库**不含 15GB 的编译中间产物**（build_dir/staging_dir），只提供「可复现这份固件」所需的最小配置集：`.config`、源配置、构建补丁和文档。固件二进制放在 `firmware/` 目录（Gitee API 不支持 Release 附件上传，故直接放仓库）。
 
 ## 固件特性
 
@@ -27,7 +27,7 @@
 
 ## 下载固件
 
-到本仓库 **Releases** 页下载三个镜像：
+到本仓库 **`firmware/` 目录**下载三个镜像（也可用仓库右上 Release 页查看版本说明）：
 
 | 文件 | 用途 |
 |---|---|
@@ -126,9 +126,13 @@ CUPS 打印（兄弟 2240D 等 GDI 机）：浏览器访问 `http://路由器IP:
 ├── docs/
 │   ├── 刷机与配置说明.md
 │   ├── 插件清单.md             # 289 个包完整清单
-│   ├── 恩山论坛分享帖.md
-│   └── 京东云亚瑟-RE-SS-01-ImmortalWrt-编译指南.md
-└── sha256sums                  # 固件校验值
+│   └── 恩山论坛分享帖.md
+├── firmware/
+│   ├── *-factory.bin           # 首次刷机
+│   ├── *-sysupgrade.bin        # 增量升级
+│   ├── *-initramfs-uImage.itb  # 救砖
+│   └── sha256sums
+└── sha256sums                  # 固件校验值（根目录副本）
 ```
 
 ## 免责声明
