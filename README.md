@@ -1,8 +1,8 @@
 # 京东云亚瑟 RE-SS-01 · ImmortalWrt 自编译固件
 
-基于 [VIKINGYFY/immortalwrt](https://github.com/VIKINGYFY/immortalwrt) `owrt` 分支自编译的固件，面向京东云亚瑟（JDCloud RE-SS-01，Qualcomm IPQ6000 / eMMC / 512MB / USB3.0）。完整简体中文、NSS/PPE 硬件加速，内置 CUPS 打印服务。
+基于 [VIKINGYFY/immortalwrt](https://github.com/VIKINGYFY/immortalwrt) `owrt` 分支自编译的固件，面向京东云亚瑟（JDCloud RE-SS-01，Qualcomm IPQ6000 / eMMC / 512MB / USB3.0）。完整简体中文、NSS/PPE 硬件加速，内置 CUPS 打印服务与 Nikki 透明代理（mihomo 内核）。
 
-> 本仓库**不含 15GB 的编译中间产物**（build_dir/staging_dir），只提供「可复现这份固件」所需的最小配置集：`.config`、源配置、构建补丁和文档。固件二进制放在 `firmware/` 目录（Gitee API 不支持 Release 附件上传，故直接放仓库）。
+> 本仓库**不含 15GB 的编译中间产物**（build_dir/staging_dir），只提供「可复现这份固件」所需的最小配置集：`.config`、源配置、构建补丁和文档。固件二进制直接放在 `firmware/` 目录，方便各平台直接下载。
 
 ## 固件特性
 
@@ -14,16 +14,20 @@
 | 内核 | Linux 6.18.60 |
 | 文件系统 | SquashFS |
 | 主题 | Argon（默认） |
-| 语言 | 简体中文（默认，内嵌 15 个 zh-cn 语言包） |
+| 语言 | 简体中文（默认，内嵌 16 个 zh-cn 语言包） |
 | 加速 | NSS / PPE（nss-firmware-ipq60xx、kmod-nss-wifi-drv、qca-ppe-qos） |
+| 代理 | Nikki + mihomo-meta（内置中文界面） |
 
 主要插件：
 
 - **打印** CUPS + cups-client（Web 界面 `http://路由器IP:631`）
 - **DNS** SmartDNS + LuCI
+- **代理** Nikki（luci-app-nikki + nikki + mihomo-meta，含中文界面，透明代理）
 - **监控/管理** nlbwmon、eqos 限速、autoreboot 定时重启、filemanager、arpbind、ttyd、UPnP、package-manager、router-tool
 - **网络** fullconenat-sonic、firewall4、miniupnpd-nftables
-- 完整插件与软件包清单见 [`docs/插件清单.md`](docs/插件清单.md)（共 289 个包）
+- 完整插件与软件包清单见 [`docs/插件清单.md`](docs/插件清单.md)（共 306 个包）
+
+> 固件体积约 46MB（加入 Nikki 后，主要来自 mihomo-meta 这个 Go 二进制，单文件约 54MB）。如需了解体积构成与编译踩坑，见 [`docs/Nikki-编译说明.md`](docs/Nikki-编译说明.md)。
 
 ## 下载固件
 
@@ -82,7 +86,7 @@ sed -i 's/^WebInterface No/WebInterface Yes/' feeds/packages/utils/cups/files/et
 
 ### 5. 中文语言包
 
-`.config` 里已勾选 15 个 `luci-i18n-*-zh-cn` 并打开 `CONFIG_LUCI_LANG_zh_Hans=y`。**这是关键**：这个 fork 的翻译是独立 i18n 包，只放 po 源文件不会编译进固件。
+`.config` 里已勾选 16 个 `luci-i18n-*-zh-cn` 并打开 `CONFIG_LUCI_LANG_zh_Hans=y`。**这是关键**：这个 fork 的翻译是独立 i18n 包，只放 po 源文件不会编译进固件。
 
 默认语言设置通过 `files/etc/config/luci` 覆盖（把 `lang` 设为 `zh_cn`）。如需复现，创建该文件：
 
@@ -125,7 +129,8 @@ CUPS 打印（兄弟 2240D 等 GDI 机）：浏览器访问 `http://路由器IP:
 │   └── 01-build-fixes.patch    # 构建修复补丁
 ├── docs/
 │   ├── 刷机与配置说明.md
-│   ├── 插件清单.md             # 289 个包完整清单
+│   ├── 插件清单.md             # 306 个包完整清单
+│   ├── Nikki-编译说明.md       # Nikki/mihomo 添加源、勾选包与踩坑
 │   └── 恩山论坛分享帖.md
 ├── firmware/
 │   ├── *-factory.bin           # 首次刷机
@@ -134,6 +139,25 @@ CUPS 打印（兄弟 2240D 等 GDI 机）：浏览器访问 `http://路由器IP:
 │   └── sha256sums
 └── sha256sums                  # 固件校验值（根目录副本）
 ```
+
+
+## 下次重新编译（一键）
+
+本仓库提供 `rebuild.sh`，把上面所有步骤打包成一条命令：
+
+```bash
+# 普通用户执行（OpenWrt 禁止 root 编译）
+sudo -u builder bash rebuild.sh
+
+# 或指定源码目录
+sudo -u builder bash rebuild.sh /path/to/immortalwrt
+```
+
+脚本会自动完成：拉源码 → 更新 feeds → 应用 `.config` 和补丁 → 开启 CUPS Web + 默认中文 → `make defconfig` → `make -j5 V=s`，日志存到源码目录上层的 `compile_rebuild.log`。
+
+如果源码已存在（如 `/workspace/build/immortalwrt`），脚本会走增量更新，只重编变化部分，快很多。
+
+> 首次编译需安装依赖：build-essential libncurses5-dev gawk git gettext libssl-dev xsltproc wget unzip python3 等。
 
 ## 免责声明
 
